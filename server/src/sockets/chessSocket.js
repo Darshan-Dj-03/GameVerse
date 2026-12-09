@@ -9,7 +9,6 @@ import { getBotMove } from '../games/chess/chessBot.js';
 const rooms = new Map();
 const roomByUser = new Map();
 const quickQueue = new Map();
-const disconnectTimers = new Map();
 const roomExpiryTimers = new Map();
 const onlinePlayers = new Map();
 const roomExpiryMs = 30 * 60 * 1000;
@@ -30,7 +29,7 @@ async function persistMove(room, move) {
 async function finish(room, result, winnerId = null, status = 'completed') {
   if (room.status === 'completed') return;
   room.status = 'completed'; room.result = result;
-  for (const p of room.players.values()) { roomByUser.delete(p.userId); const timer=disconnectTimers.get(p.userId); if(timer) clearTimeout(timer); disconnectTimers.delete(p.userId); }
+  for (const p of room.players.values()) roomByUser.delete(p.userId);
   if (room.gameId) await Game.updateOne({ _id: room.gameId }, { $set: { status, result, winner: winnerId, currentFen: room.chess.fen(), pgn: room.chess.pgn(), endedAt: new Date() } });
   if (room.mode === 'private') await GameRoom.updateOne({ roomCode: room.code }, { $set: { status: 'completed' } });
   for (const p of room.players.values()) {
@@ -112,18 +111,11 @@ export function attachChessSockets(io) {
       if (room.players.size >= 2) return emitError(socket, 'This room is full.', callback);
       const user = await User.findById(userId).select('username');
       if (!user) return emitError(socket, 'Player account was not found.', callback);
-      room.players.set(userId, { userId, username: user.username, color: 'b', socketId: socket.id, ready: false });
+      room.players.set(userId, { userId, username: user.username, color: 'b', socketId: socket.id, ready: true });
       roomByUser.set(userId, roomCode); socket.join(socketRoom(roomCode));
-      await GameRoom.updateOne({ roomCode }, { $push: { players: { user: userId, username: user.username, ready: false } } });
-      emitUpdate(room, 'chess:room:joined'); ack(callback, { ok: true, room: view(room) });
-    }));
-
-    socket.on('chess:room:ready', safe(async (_payload, callback) => {
-      const room = rooms.get(roomByUser.get(userId));
-      if (!room || room.status !== 'waiting' || !room.players.has(userId)) return emitError(socket, 'You are not in a waiting room.', callback);
-      room.players.get(userId).ready = true;
-      await GameRoom.updateOne({ roomCode: room.code, 'players.user': userId }, { $set: { 'players.$.ready': true } });
-      await startGame(room); emitUpdate(room); ack(callback, { ok: true, room: view(room) });
+      await GameRoom.updateOne({ roomCode }, { $push: { players: { user: userId, username: user.username, ready: true } } });
+      await startGame(room);
+      ack(callback, { ok: true, room: view(room) });
     }));
 
     socket.on('chess:move', safe(async (payload = {}, callback) => {
@@ -189,46 +181,25 @@ export function attachChessSockets(io) {
     }));
     socket.on('chess:queue:leave', (_payload, callback) => { quickQueue.delete(userId); ack(callback,{ ok:true,status:'cancelled' }); });
 
-    socket.on('chess:reconnect', (_payload, callback) => {
-      const room = rooms.get(roomByUser.get(userId));
-      if (!room) return recoverActiveGame(io, socket, userId, callback);
-      const player = room.players.get(userId); player.socketId = socket.id;
-      const timer = disconnectTimers.get(userId); if (timer) clearTimeout(timer); disconnectTimers.delete(userId);
-      socket.join(socketRoom(room.code));
-      [...room.players.values()].filter(p => p.userId !== userId && p.socketId).forEach(p => io.to(p.socketId).emit('chess:player:reconnected',{ username:player.username }));
-      ack(callback,{ ok:true, room:view(room) });
-    });
-
     socket.on('disconnect', () => {
       const presence = onlinePlayers.get(userId);
       if (presence) { presence.sockets.delete(socket.id); if (!presence.sockets.size) onlinePlayers.delete(userId); }
       quickQueue.delete(userId);
       const room = rooms.get(roomByUser.get(userId));
       if (!room) return;
-      const player = room.players.get(userId); if (player) player.socketId = null;
-      emitUpdate(room,'chess:player:disconnected');
-      if (disconnectTimers.has(userId)) clearTimeout(disconnectTimers.get(userId));
-      const timer = setTimeout(() => { if (room.status === 'playing') { const winner = [...room.players.values()].find(p => p.userId !== userId)?.userId || null; finish(room, winner ? (room.players.get(userId)?.color === 'w' ? '0-1' : '1-0') : '1/2-1/2', winner, 'abandoned').catch(console.error); } cleanupRoom(room); }, 60000);
-      disconnectTimers.set(userId,timer);
+      if (room.status === 'playing') {
+        const player = room.players.get(userId);
+        if (!player || player.socketId !== socket.id) return;
+        const winner = [...room.players.values()].find(p => p.userId !== userId)?.userId || null;
+        const result = player?.color === 'w' ? '0-1' : '1-0';
+        finish(room, result, winner).catch(console.error);
+        return;
+      }
+      if (room.status === 'waiting') {
+        room.status = 'completed';
+        cleanupRoom(room);
+        GameRoom.updateOne({ roomCode: room.code, status: 'waiting' }, { $set: { status: 'expired' } }).catch(console.error);
+      }
     });
   });
-}
-
-async function recoverActiveGame(io, socket, userId, callback) {
-  const game = await Game.findOne({ 'players.user': userId, status: 'active', gameMode: { $in: ['private', 'quick', 'multiplayer'] } }).sort({ startedAt: -1 });
-  if (!game?.roomCode) return ack(callback, { ok: false, error: 'No game is available to reconnect to.' });
-  let room = rooms.get(game.roomCode);
-  if (!room) {
-    const chess = new Chess(game.initialFen);
-    for (const move of game.moveHistory) chess.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) });
-    room = { io, code: game.roomCode, mode: game.gameMode, status: 'playing', chess, players: new Map(), hostId: String(game.players[0]?.user), gameId: game.id, drawOffer: null };
-    for (const p of game.players) { const id = String(p.user); room.players.set(id, { userId:id, username:p.username, color:p.color, socketId:null, ready:true }); roomByUser.set(id,game.roomCode); }
-    rooms.set(game.roomCode, room);
-  }
-  const player = room.players.get(userId);
-  if (!player) return ack(callback, { ok:false, error:'You are not a player in that game.' });
-  player.socketId = socket.id; roomByUser.set(userId,room.code); socket.join(socketRoom(room.code));
-  const timer=disconnectTimers.get(userId); if(timer) clearTimeout(timer); disconnectTimers.delete(userId);
-  [...room.players.values()].filter(p=>p.userId!==userId&&p.socketId).forEach(p=>io.to(p.socketId).emit('chess:player:reconnected',{username:player.username}));
-  ack(callback,{ok:true,room:view(room)});
 }
