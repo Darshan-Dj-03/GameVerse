@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { GoogleAuthProvider, onIdTokenChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { auth, firebaseConfigured } from './firebase.js';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api');
 let unsubscribe = null;
 const sessionsInFlight = new Map();
 

@@ -19,10 +19,26 @@ const app = express();
 const httpServer = createServer(app);
 const port = Number(process.env.PORT || 4000);
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+let databaseConnection;
+
+async function ensureDatabase() {
+  if (!process.env.MONGODB_URI || mongoose.connection.readyState === 1) return;
+  if (!databaseConnection) {
+    databaseConnection = connectDatabase().catch((error) => {
+      databaseConnection = undefined;
+      throw error;
+    });
+  }
+  await databaseConnection;
+}
 
 app.use(helmet());
 app.use(cors({ origin: clientOrigin, credentials: true }));
 app.use(express.json({ limit: '32kb' }));
+app.use(async (_req, _res, next) => {
+  try { await ensureDatabase(); next(); }
+  catch (error) { next(error); }
+});
 app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false }));
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -44,6 +60,7 @@ export const io = new Server(httpServer, {
 
 io.use(async (socket, next) => {
   try {
+    await ensureDatabase();
     const token = socket.handshake.auth?.token;
     if (typeof token !== 'string') return next(new Error('Authentication required.'));
     const claims = await verifyFirebaseIdToken(token);
@@ -74,4 +91,6 @@ async function start() {
   httpServer.listen(port, () => console.info(`GameVerse API listening on port ${port}`));
 }
 
-start();
+if (process.env.VERCEL !== '1') start();
+
+export default httpServer;

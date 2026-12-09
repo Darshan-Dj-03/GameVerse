@@ -10,8 +10,8 @@ import './styles.css';
 import './app.css';
 import './redesign.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:4000';
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:4000/api');
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost:4000');
 async function api(path, token, options = {}) {
   let response;
   try { response = await fetch(`${API_URL}${path}`, { ...options, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers } }); }
@@ -106,7 +106,7 @@ function GamePage() {
       setStatus('Starting your game…'); api('/games/chess/bot',token,{method:'POST',body:JSON.stringify({difficulty})}).then(({game:started})=>{setGame(started);setFen(started.currentFen);setStatus('Your move');}).catch(e=>setStatus(e.message));
       return undefined;
     }
-    const client = io(SOCKET_URL,{auth:{token},transports:['websocket','polling']}); setSocket(client);
+    const client = io(SOCKET_URL,{auth:{token},transports:['websocket']}); setSocket(client);
     client.on('connect_error',e=>setStatus(e.message||'Could not connect.'));
     client.on('chess:room:created',({room,code})=>{roomCodeRef.current=code;hasJoinedRef.current=true;setGame({...room,code});setFen(room.fen);setStatus(`Room ${code} created. Share the code and wait for your friend.`);});
     client.on('chess:room:joined',room=>{roomCodeRef.current=room.code;hasJoinedRef.current=true;setGame(room);setFen(room.fen);setStatus('Joined the room. Ready when you are.');});
