@@ -24,3 +24,8 @@
 .tile-knight-piece{position:relative;z-index:1;display:grid;place-items:center;font:clamp(105px,15vw,170px) 'Segoe UI Symbol',serif;color:#e6dcff;text-shadow:0 0 26px #a282ffb0,0 10px 30px #000a;transform:translateY(9px);animation:knight-banner-float 3.8s ease-in-out infinite}
 @keyframes knight-banner-float{50%{translate:0 -10px}}
 .tile-knight-piece{font:clamp(105px,15vw,170px) 'Segoe UI Symbol',serif}
+
+.game-page-top{display:flex;align-items:center;justify-content:space-between;padding-top:24px}
+.game-page-top .back-link{margin:0}
+.chess-ranking-link{margin-left:auto;flex:0 0 auto}
+@media(max-width:600px){.game-page-top{padding-top:15px}.kt-nav .kt-ranking-link{max-width:145px;text-align:center}.chess-ranking-link{font-size:9px;padding:8px}}
