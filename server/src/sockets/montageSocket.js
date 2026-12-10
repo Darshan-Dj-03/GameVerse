@@ -3,7 +3,6 @@ import { Game } from '../models/Game.js';
 import { GameRoom } from '../models/GameRoom.js';
 import { User } from '../models/User.js';
 import { DIFFICULTIES, FACE_IDS } from '../games/montage/config.js';
-import { createBotMemory, predictBotAnswer, observeFace, botReactionTime } from '../games/montage/bot.js';
 import { createMontageMatch, beginRound, submitAnswer, resolveRound, publicMatch } from '../games/montage/engine.js';
 
 const rooms = new Map(), roomByUser = new Map(), queue = new Map(), disconnectTimers = new Map();
@@ -80,39 +79,23 @@ function revealRound(room) {
   schedule(room, () => advanceRound(room), 1500);
 }
 
-function scheduleBotAnswer(room, round) {
-  const bot = room.players.find(isBot); if (!bot) return;
-  const match = room.match;
-  const answer = predictBotAnswer(match.botMemory, round.faceId);
-  observeFace(match.botMemory, round.faceId, round.roundNumber);
-  const delay = Math.min(botReactionTime(match.difficulty), match.config.displayMs + match.config.responseMs - 80);
-  schedule(room, () => {
-    if (room.match !== match || match.status !== 'playing' || match.roundIndex + 1 !== round.roundNumber || match.answers.has(bot.id)) return;
-    submitAnswer(match, { playerId: bot.id, roundNumber: round.roundNumber, answer, now: Math.min(Date.now(), match.deadlineAt - 1) });
-    emitRoom(room, 'montage:answer:received');
-  }, delay);
-}
-
 function advanceRound(room) {
   const match = room.match;
   if (!match || match.status !== 'playing') return;
   const round = beginRound(match);
   if (!round) return;
   emitRoom(room, 'montage:portrait:shown', { round });
-  scheduleBotAnswer(room, round);
   schedule(room, () => emitRoom(room, 'montage:portrait:hidden', { roundNumber: round.roundNumber }), match.config.displayMs);
-  schedule(room, () => revealRound(room), match.config.displayMs + match.config.responseMs);
+  schedule(room, () => revealRound(room), match.config.displayMs);
 }
 
 async function startMatch(room) {
   clearTimers(room);
   room.rematchVotes = new Set();
   room.status = 'playing';
-  room.match = createMontageMatch({ players: room.players.map(player => ({ ...player })), difficulty: room.settings.difficulty, totalRounds: room.settings.totalRounds, mode: room.mode });
+  room.match = createMontageMatch({ players: room.players.map(player => ({ ...player })), difficulty: room.settings.difficulty, totalRounds: room.settings.totalRounds, mode: room.mode, calloutMode: true });
   room.match.countdownUntil = Date.now() + 3000;
   for (const player of room.players) if (!isBot(player)) roomByUser.set(player.id, room.code);
-  const bot = room.players.find(isBot);
-  if (bot) room.match.botMemory = createBotMemory(room.settings.difficulty);
   await persistStart(room);
   await GameRoom.updateOne({ roomCode: room.code }, { $set: { status: 'playing' } });
   emitRoom(room, 'montage:game:started');
@@ -210,7 +193,8 @@ export function attachMontageSockets(io) {
       if (!room?.match) return fail(socket, callback, 'There is no active Montage match.');
       const result = submitAnswer(room.match, { playerId: userId, roundNumber: payload.roundNumber, answer: payload.answer });
       if (!result.ok) return fail(socket, callback, result.error);
-      emitRoom(room, 'montage:answer:received'); ack(callback, { ok: true, reactionMs: result.reactionMs });
+      if (room.match.status === 'completed') { emitRoom(room, 'montage:round:result', result); await finishMatch(room); ack(callback, { ok: true, reactionMs: result.reactionMs, outcome: result.outcome, match: publicMatch(room.match, userId) }); return; }
+      emitRoom(room, 'montage:answer:received'); ack(callback, { ok: true, reactionMs: result.reactionMs, outcome: result.outcome });
     }));
 
     socket.on('montage:resign', safe(async (_payload, callback) => {
