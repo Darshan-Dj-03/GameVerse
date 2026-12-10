@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
-import { botMove, gamesList, gameHistory, leaderboard, resignBotGame, startBotGame, undoBotMoves } from '../controllers/gameController.js';
+import { botMove, gamesList, gameHistory, leaderboard, resignBotGame, saveKnightTourResult, startBotGame, undoBotMoves } from '../controllers/gameController.js';
 import { getOnlinePlayers } from '../sockets/chessSocket.js';
 import { rateLimit } from 'express-rate-limit';
 
@@ -11,6 +11,7 @@ router.get('/leaderboard/:gameType', leaderboard);
 router.get('/online', (_req, res) => res.json({ success: true, data: { players: getOnlinePlayers() } }));
 router.use(authenticate);
 router.get('/history', gameHistory);
+router.post('/knights-tour/result', saveKnightTourResult);
 router.post('/chess/bot', startBotGame);
 router.post('/chess/bot/:id/move', botMoveLimiter, botMove);
 router.post('/chess/bot/:id/resign', resignBotGame);

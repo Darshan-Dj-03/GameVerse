@@ -6,7 +6,7 @@ import { BOT_DIFFICULTIES } from '../games/chess/chessBot.js';
 import { chooseBotMoveAsync } from '../games/chess/botService.js';
 import { listGames } from '../games/registry.js';
 
-const cleanGame = (game) => ({ id: game.id, gameType: game.gameType, gameMode: game.gameMode, players: game.players, status: game.status, currentTurn: game.currentTurn, currentFen: game.currentFen, moveHistory: game.moveHistory, pgn: game.pgn, result: game.result, winner: game.winner, startedAt: game.startedAt, endedAt: game.endedAt });
+const cleanGame = (game) => ({ id: game.id, gameType: game.gameType, gameMode: game.gameMode, gameData: game.gameData, players: game.players, status: game.status, currentTurn: game.currentTurn, currentFen: game.currentFen, moveHistory: game.moveHistory, pgn: game.pgn, result: game.result, winner: game.winner, startedAt: game.startedAt, endedAt: game.endedAt });
 
 export async function gamesList(_req, res) { res.json({ success: true, data: { games: listGames() } }); }
 
@@ -97,6 +97,31 @@ export async function gameHistory(req, res, next) {
     const filter = { 'players.user': req.userId, status: { $in: ['completed', 'abandoned'] } };
     const [games, total] = await Promise.all([Game.find(filter).sort({ endedAt: -1 }).skip((page - 1) * limit).limit(limit), Game.countDocuments(filter)]);
     return res.json({ success: true, data: { games: games.map(cleanGame), page, pages: Math.ceil(total / limit), total } });
+  } catch (error) { return next(error); }
+}
+
+export async function saveKnightTourResult(req, res, next) {
+  try {
+    const { difficulty, boardSize, completionTime, totalMoves, hintsUsed, score, path, targetSquares, completed } = req.body || {};
+    const requirements = { beginner: { size: 4, visits: 8 }, intermediate: { size: 5, visits: 25 }, advanced: { size: 6, visits: 36 } };
+    const config = requirements[difficulty];
+    if (!config || typeof completed !== 'boolean' || boardSize !== config.size || !Array.isArray(path) || path.length < 1 || path.length > boardSize * boardSize || !path.every(square => Number.isInteger(square) && square >= 0 && square < boardSize * boardSize) || new Set(path).size !== path.length || path.length - 1 !== totalMoves || !Number.isFinite(completionTime) || completionTime < 0 || !Number.isInteger(hintsUsed) || hintsUsed < 0 || !Number.isFinite(score) || score < 0 || (difficulty === 'beginner' && (!Array.isArray(targetSquares) || targetSquares.length !== config.visits || new Set(targetSquares).size !== config.visits || !targetSquares.every(square => Number.isInteger(square) && square >= 0 && square < boardSize * boardSize)))) {
+      return res.status(400).json({ success: false, message: 'The tour result is invalid.' });
+    }
+    for (let i = 1; i < path.length; i++) {
+      const rowA = Math.floor(path[i - 1] / boardSize), colA = path[i - 1] % boardSize;
+      const rowB = Math.floor(path[i] / boardSize), colB = path[i] % boardSize;
+      if (!((Math.abs(rowA - rowB) === 1 && Math.abs(colA - colB) === 2) || (Math.abs(rowA - rowB) === 2 && Math.abs(colA - colB) === 1))) return res.status(400).json({ success: false, message: 'The tour contains an illegal knight move.' });
+    }
+    const objectiveComplete = difficulty === 'beginner'
+      ? targetSquares.every(square => path.includes(square))
+      : path.length === config.visits;
+    if (completed !== objectiveComplete) return res.status(400).json({ success: false, message: 'The tour result does not match its path.' });
+    const player = await User.findById(req.userId).select('username');
+    if (!player) return res.status(404).json({ success: false, message: 'Player account was not found.' });
+    const fen = new Chess().fen();
+    const game = await Game.create({ gameType: 'knights-tour', gameMode: 'solo', players: [{ user: req.userId, username: player.username, color: 'w' }], status: completed ? 'completed' : 'abandoned', initialFen: fen, currentFen: fen, result: completed ? '1-0' : '0-1', winner: completed ? req.userId : null, endedAt: new Date(), gameData: { difficulty, boardSize, completed, completionTime, totalMoves, hintsUsed, score, path, targetSquares: difficulty === 'beginner' ? targetSquares : [] } });
+    return res.status(201).json({ success: true, data: { game: cleanGame(game) } });
   } catch (error) { return next(error); }
 }
 

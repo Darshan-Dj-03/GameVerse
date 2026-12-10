@@ -14,3 +14,8 @@
 @media(prefers-reduced-motion:reduce){.search-orbit,.orbit,.search-core,.search-pulse,.search-spinner,.result-emblem,.result-sparks i{animation:none!important}}
 
 .leave-confirm-card{border-color:#ff87944a}.leave-confirm-card .leave-emblem{color:#ffb0ba;border-color:#ff879455;background:#ff879414;box-shadow:0 0 42px #ff52651a}.leave-confirm-card h2{font-size:clamp(25px,5vw,34px)}.leave-confirm-card .danger-confirm{background:linear-gradient(135deg,#bd5364,#8e3446);border-color:#e27483;color:#fff}.leave-confirm-card .danger-confirm:hover{background:linear-gradient(135deg,#d25c70,#a6384d);box-shadow:0 8px 25px #d25c7040}
+
+/* Keep every rotating hero phrase fully visible at narrow widths. */
+.landing-hero h1{max-width:100%;overflow:visible}.word-slot{height:auto;min-height:1.12em;overflow:visible;font-size:.82em;line-height:1.16;letter-spacing:-.055em;padding-bottom:.05em}.word-slot>span{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:normal}.word-slot .word-line{display:block}
+@media(max-width:850px){.word-slot{font-size:.78em}}
+@media(max-width:600px){.word-slot{font-size:.74em;min-height:1.2em}}
