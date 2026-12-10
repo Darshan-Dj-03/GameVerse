@@ -8,3 +8,13 @@
 @media(max-width:900px){.kt-play-layout{grid-template-columns:minmax(0,1fr) 270px;gap:13px}.kt-side .kt-info-card{padding:15px}.kt-board{width:min(100%,65vh)}}
 @media(max-width:680px){.kt-page{padding:0 15px 40px}.kt-nav{height:64px}.kt-player{display:none}.kt-intro{padding-top:42px}.kt-preview{height:210px}.kt-preview-board{width:200px;height:200px}.kt-preview-stats{left:12px;right:12px;font-size:8px}.kt-mode-grid,.kt-level-grid{grid-template-columns:1fr}.kt-level-advanced{grid-column:auto}.kt-mode-card{min-height:190px}.kt-tutorial{padding-top:45px}.kt-tutorial-layout{grid-template-columns:1fr;margin-top:18px;gap:22px}.kt-tutorial-copy h1{margin-top:14px}.kt-practice{width:min(100%,390px);margin:0 auto}.kt-game{padding-top:24px}.kt-game-head h1{font-size:30px}.kt-play-layout{grid-template-columns:1fr}.kt-board{width:min(100%,calc(100vw - 46px))}.kt-board-column{padding:10px}.kt-side{grid-template-columns:1fr 1fr}.kt-controls{grid-column:1/-1}.kt-controls button{text-align:center}.kt-controls button span{margin-left:4px}.kt-metrics{gap:4px}.kt-result-card{padding:24px 17px}.kt-result-stats{grid-template-columns:repeat(2,1fr)}.kt-result-actions{flex-direction:column}.kt-result-actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){.kt-preview-piece,.kt-preview-orbit,.kt-board,.kt-knight{animation:none!important;transition:none!important}}
+
+/* Keep a failed run beside its final board so players can inspect the position. */
+.kt-inline-result{width:100%;max-height:min(76vh,680px);padding:20px;text-align:left;overflow:auto}
+.kt-inline-result .kt-result-icon{font-size:30px}
+.kt-inline-result h2{font-size:24px;margin:8px 0}
+.kt-inline-result>p{font-size:13px;margin:8px 0}
+.kt-inline-result .kt-final-path{margin:14px 0}
+.kt-inline-result .kt-final-path>div{max-height:110px}
+.kt-inline-result .kt-result-actions{flex-direction:column;gap:8px;margin-top:14px}
+.kt-inline-result .kt-result-actions button{width:100%}
