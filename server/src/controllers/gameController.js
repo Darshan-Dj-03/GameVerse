@@ -127,9 +127,32 @@ export async function saveKnightTourResult(req, res, next) {
 
 export async function leaderboard(req, res, next) {
   try {
-    if (req.params.gameType !== 'chess') return res.status(404).json({ success: false, message: 'Rankings are not available for this game yet.' });
     const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 25));
+    if (req.params.gameType === 'knights-tour') {
+      const difficulty = req.query.difficulty || 'beginner';
+      if (!['beginner', 'intermediate', 'advanced'].includes(difficulty)) return res.status(400).json({ success: false, message: 'Choose a valid Knight’s Tour difficulty.' });
+      const results = await Game.aggregate([
+        { $match: { gameType: 'knights-tour', status: 'completed', result: '1-0', 'gameData.completed': true, 'gameData.difficulty': difficulty } },
+        { $unwind: '$players' },
+        { $match: { 'players.user': { $ne: null } } },
+        { $group: { _id: '$players.user', username: { $first: '$players.username' }, wins: { $sum: 1 } } },
+        { $sort: { wins: -1, username: 1, _id: 1 } },
+        { $facet: {
+          players: [
+            { $skip: (page - 1) * limit }, { $limit: limit },
+            { $lookup: { from: User.collection.name, localField: '_id', foreignField: '_id', as: 'profile' } },
+            { $set: { avatar: { $arrayElemAt: ['$profile.avatar', 0] } } },
+            { $project: { username: 1, wins: 1, avatar: 1 } },
+          ],
+          metadata: [{ $count: 'total' }],
+        } },
+      ]);
+      const rows = results[0]?.players || [];
+      const total = results[0]?.metadata?.[0]?.total || 0;
+      return res.json({ success: true, data: { players: rows.map((player, index) => ({ id: String(player._id), username: player.username || 'Player', avatar: player.avatar || null, wins: player.wins, rank: (page - 1) * limit + index + 1 })), difficulty, page, pages: Math.ceil(total / limit), total } });
+    }
+    if (req.params.gameType !== 'chess') return res.status(404).json({ success: false, message: 'Rankings are not available for this game yet.' });
     const allowedSort = { chessRating: { chessRating: -1, ratedWins: -1, createdAt: 1 }, wins: { ratedWins: -1, chessRating: -1, createdAt: 1 }, gamesPlayed: { ratedGamesPlayed: -1, chessRating: -1, createdAt: 1 } };
     const sort = allowedSort[req.query.sort] || allowedSort.chessRating;
     const filter = { ratedGamesPlayed: { $gt: 0 }, chessRating: { $ne: null } };

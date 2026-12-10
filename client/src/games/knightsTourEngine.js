@@ -62,10 +62,11 @@ function solveFrom(size, start, initialVisited = new Set(), targetMask = null, g
   return search(start) ? path : null;
 }
 
-export function generatePuzzle(difficulty) {
+export function generatePuzzle(difficulty, preferredStart = null) {
   const config = { beginner: { size: 4, targetCount: 8 }, intermediate: { size: 5 }, advanced: { size: 6 } }[difficulty];
   if (!config) throw new Error('Unknown Knight’s Tour difficulty.');
-  let starts = Array.from({ length: config.size ** 2 }, (_, i) => i);
+  if (preferredStart !== null && (!Number.isInteger(preferredStart) || preferredStart < 0 || preferredStart >= config.size ** 2)) return null;
+  let starts = preferredStart === null ? Array.from({ length: config.size ** 2 }, (_, i) => i) : [preferredStart];
   if (difficulty === 'intermediate') {
     // A 5×5 board has one extra square of one checkerboard color. A complete
     // open tour must start and end on that majority color.
@@ -80,6 +81,7 @@ export function generatePuzzle(difficulty) {
     if (targets && !validateTourPath(config.size, route, { targetSquares: targets })) continue;
     return { size: config.size, start, targets, validatedRoute: route };
   }
+  if (preferredStart !== null) return null;
   throw new Error('Could not generate a solvable tour. Please try again.');
 }
 

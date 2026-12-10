@@ -19,3 +19,8 @@
 .landing-hero h1{max-width:100%;overflow:visible}.word-slot{height:auto;min-height:1.12em;overflow:visible;font-size:.82em;line-height:1.16;letter-spacing:-.055em;padding-bottom:.05em}.word-slot>span{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:normal}.word-slot .word-line{display:block}
 @media(max-width:850px){.word-slot{font-size:.78em}}
 @media(max-width:600px){.word-slot{font-size:.74em;min-height:1.2em}}
+
+.tile-art.knight-tour-art:after{content:'';position:absolute;inset:0;background:linear-gradient(to top,#111018b8,transparent 70%);z-index:0}
+.tile-knight-piece{position:relative;z-index:1;display:grid;place-items:center;font:clamp(105px,15vw,170px) 'Segoe UI Symbol',serif;color:#e6dcff;text-shadow:0 0 26px #a282ffb0,0 10px 30px #000a;transform:translateY(9px);animation:knight-banner-float 3.8s ease-in-out infinite}
+@keyframes knight-banner-float{50%{translate:0 -10px}}
+.tile-knight-piece{font:clamp(105px,15vw,170px) 'Segoe UI Symbol',serif}

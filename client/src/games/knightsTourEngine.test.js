@@ -48,3 +48,15 @@ test('the reported beginner path keeps both remaining legal moves available', ()
   assert.ok(validateTourPath(4, path));
   assert.deepEqual(getAvailableTourMoves(4, path.at(-1), path), [7, 8]); // D3 and A2
 });
+
+test('selected starting squares are honored only when their board has a valid route', () => {
+  for (const [difficulty, size, start] of [['beginner', 4, 0], ['intermediate', 5, 0], ['advanced', 6, 0]]) {
+    const puzzle = generatePuzzle(difficulty, start);
+    assert.ok(puzzle);
+    assert.equal(puzzle.start, start);
+    assert.equal(puzzle.validatedRoute[0], start);
+    assert.ok(validateTourPath(size, puzzle.validatedRoute, { targetSquares: puzzle.targets, complete: difficulty !== 'beginner' }));
+  }
+  assert.equal(generatePuzzle('intermediate', 1), null);
+  assert.equal(generatePuzzle('advanced', 36), null);
+});
