@@ -61,7 +61,7 @@ test('detects horizontal, vertical, both diagonals, and overlines using actual o
     assert.equal(winning.line.length, 6);
   }
   const board = Array.from({ length: 9 }, () => Array(9).fill(null));
-  for (let col = 0; col < 5; col++) board[0][col] = { ownerId: col === 2 ? 'p2' : 'p1' };
+  for (let col = 0; col < 5; col++) board[0][col] = { ownerId: col === 2 ? 'p2' : 'p1', visibleColor: 'blue' };
   assert.equal(findWinningLine(board, 0, 0, 'p1'), null);
 });
 

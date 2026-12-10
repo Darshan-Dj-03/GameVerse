@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuthStore } from '../authStore.js';
@@ -63,12 +63,13 @@ function TourResultCard({ screen, level, seconds, path, puzzle, hints, score, di
     <p>{victory?'A sharp tour, planned one jump at a time.':'Your final board position is still shown beside this result.'}</p>
     {victory&&<div className="kt-result-stats"><div><span>TIME</span><b>{String(Math.floor(seconds/60)).padStart(2,'0')}:{String(seconds%60).padStart(2,'0')}</b></div><div><span>MOVES</span><b>{Math.max(0,path.length-1)}</b></div><div><span>HINTS</span><b>{hints}</b></div><div><span>SCORE</span><b>{score}</b></div></div>}
     <div className="kt-final-path"><span>FINAL NUMBERED PATH</span><div>{path.map((square,i)=><b key={square}>{i+1}. {String.fromCharCode(65+square%puzzle.size)}{puzzle.size-Math.floor(square/puzzle.size)}</b>)}</div></div>
-    <div className="kt-result-actions"><button className="kt-quiet" onClick={()=>setScreen('levels')}>Difficulty selection</button><button className="kt-primary" onClick={()=>startChallenge(difficulty,puzzle.start)}>Replay challenge ↗</button></div>
+    <div className="kt-result-actions"><button className="kt-quiet" onClick={()=>setScreen('levels')}>Difficulty selection</button><button className="kt-primary" onClick={()=>setScreen('levels')}>Replay · choose starting square ↗</button></div>
   </motion.section>;
 }
 
 export default function KnightTour() {
   const { user, token } = useAuthStore(); const navigate = useNavigate();
+  const allowTourBackRef = useRef(false);
   const [screen, setScreen] = useState('intro'); const [tutorialStep, setTutorialStep] = useState(0); const [practicePath, setPracticePath] = useState([12]);
   const [difficulty, setDifficulty] = useState('beginner'); const [puzzle, setPuzzle] = useState(null); const [path, setPath] = useState([]);
   const [selectedStart, setSelectedStart] = useState(null); const [startError, setStartError] = useState('');
@@ -115,6 +116,32 @@ export default function KnightTour() {
   function useHint() { if (!paused) { const suggested = findHint(puzzle.size, path.at(-1), new Set(path), targetSet); if (suggested !== null) { setHint(suggested); setHints(value => value + 1); } } }
   function exit() { if (window.confirm('Exit this tour? Your current run will be lost.')) { setScreen('intro'); setPuzzle(null); setPath([]); } }
   function backToIntro() { setScreen('intro'); setPuzzle(null); setPath([]); }
+
+  useEffect(() => {
+    if (screen !== 'challenge') return;
+    const guardedUrl = window.location.href;
+    window.history.pushState({ gameverseTourGuard: true }, '', guardedUrl);
+    const message = 'Leave this active Knight’s Tour? Your current run will be lost.';
+    const beforeUnload = event => { event.preventDefault(); event.returnValue = ''; };
+    const onBack = () => {
+      if (allowTourBackRef.current) { allowTourBackRef.current = false; return; }
+      if (window.location.href !== guardedUrl) window.history.pushState({ gameverseTourGuard: true }, '', guardedUrl);
+      if (window.confirm(message)) { allowTourBackRef.current = true; window.history.back(); }
+    };
+    const onLink = event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const target = new URL(anchor.href, window.location.href);
+      if (target.href === window.location.href) return;
+      event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
+      if (window.confirm(message)) navigate(`${target.pathname}${target.search}${target.hash}`);
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    window.addEventListener('popstate', onBack);
+    document.addEventListener('click', onLink, true);
+    return () => { window.removeEventListener('beforeunload', beforeUnload); window.removeEventListener('popstate', onBack); document.removeEventListener('click', onLink, true); };
+  }, [screen, navigate]);
 
   return <main className="kt-page">
     <header className="kt-nav"><Link className="kt-brand" to="/games">GAME<span>VERSE</span></Link><Link className="kt-ranking-link" to="/games/knights-tour/rankings">Knight’s Tour rankings ↗</Link><Link className="kt-ranking-link" to="/games/knights-tour/guide">How to play ↗</Link><div><span className="kt-player">{user?.username}</span><button className="kt-quiet" onClick={() => screen === 'challenge' ? exit() : navigate('/games')}>← {screen === 'challenge' ? 'Exit tour' : 'All games'}</button></div></header>

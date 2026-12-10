@@ -141,6 +141,14 @@ export function attachGomokuSockets(io) {
     }));
     socket.on('gomoku:queue:leave', (_payload, callback) => { cleanUserFromQueue(userId); ack(callback, { ok: true, status: 'cancelled' }); });
 
+    socket.on('gomoku:room:leave', safe(async (payload = {}, callback) => {
+      const code = String(payload.code || roomByUser.get(userId) || '').trim().toUpperCase(), room = rooms.get(code);
+      if (!room || room.mode !== 'private' || room.status !== 'waiting' || !room.players.some(player => player.id === userId)) return ack(callback, { ok: true });
+      clearRoomTimers(room); rooms.delete(code); roomByUser.delete(userId); socket.leave(channel(code));
+      await GameRoom.updateOne({ roomCode: code, status: 'waiting' }, { $set: { status: 'expired' } });
+      ack(callback, { ok: true });
+    }));
+
     socket.on('gomoku:room:create', safe(async (payload = {}, callback) => {
       if (roomByUser.has(userId)) return emitError(socket, 'Finish your current game before creating a room.', callback);
       if (!BOARD_SIZES.includes(payload.boardSize) || !Object.hasOwn(TIME_CONTROLS, payload.timeControl)) return emitError(socket, 'Choose valid board and timer settings.', callback);
