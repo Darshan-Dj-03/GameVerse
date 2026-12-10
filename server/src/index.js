@@ -14,8 +14,10 @@ import profileRoutes from './routes/profileRoutes.js';
 import gameRoutes from './routes/gameRoutes.js';
 import { attachChessSockets } from './sockets/chessSocket.js';
 import { attachGomokuSockets } from './sockets/gomokuSocket.js';
+import { attachMontageSockets } from './sockets/montageSocket.js';
 import './games/chess/index.js';
 import './games/blindGomoku/index.js';
+import './games/montage/index.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -77,6 +79,7 @@ io.use(async (socket, next) => {
 });
 attachChessSockets(io);
 attachGomokuSockets(io);
+attachMontageSockets(io);
 
 async function start() {
   if (process.env.MONGODB_URI) {

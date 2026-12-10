@@ -17,8 +17,8 @@ const uniqueCode = () => randomBytes(4).toString('hex').toUpperCase();
 
 function emitError(socket, error, callback) { const message = { ok: false, error }; socket.emit('gomoku:error', message); ack(callback, message); }
 function roomView(room, viewerId = null) {
-  if (!room.match) return { code: room.code, mode: room.mode, status: room.status, boardSize: room.settings.boardSize, timeControl: room.settings.timeControl, players: room.players.map(({ id, username, connected }) => ({ id, username, connected })), yourTurn: false };
-  return { ...getPublicState(room.match, viewerId), code: room.code, status: room.status };
+  if (!room.match) return { code: room.code, mode: room.mode, status: room.status, countdownUntil: room.countdownUntil || null, boardSize: room.settings.boardSize, timeControl: room.settings.timeControl, players: room.players.map(({ id, username, connected }) => ({ id, username, connected })), yourTurn: false };
+  return { ...getPublicState(room.match, viewerId), code: room.code, status: room.status, countdownUntil: room.countdownUntil || null };
 }
 function emitRoom(room, event = 'gomoku:game:updated') {
   room.players.forEach(player => { if (player.socketId) room.io.to(player.socketId).emit(event, roomView(room, player.id)); });
@@ -64,13 +64,14 @@ async function persistMatch(room) {
 }
 async function startMatch(room) {
   room.match = createMatch({ players: room.players.map(player => ({ id: player.id, username: player.username, connected: Boolean(player.socketId) })), boardSize: room.settings.boardSize, timeControl: room.settings.timeControl, mode: room.mode });
-  room.match.code = room.code; room.status = 'playing'; room.rematchVotes = new Set();
+  room.match.code = room.code; room.status = 'playing'; room.countdownUntil = Date.now() + 3000; room.rematchVotes = new Set();
   for (const player of room.players) if (!player.id.startsWith('bot:')) roomByUser.set(player.id, room.code);
   const waiting = privateTimers.get(room.code); if (waiting) clearTimeout(waiting); privateTimers.delete(room.code);
   await persistMatchStart(room);
   await GameRoom.updateOne({ roomCode: room.code }, { $set: { status: 'playing' } });
-  emitRoom(room, 'gomoku:game:started'); scheduleClock(room);
-  startBotReply(room);
+  emitRoom(room, 'gomoku:game:started');
+  const startTimer = setTimeout(() => { if (room.status !== 'playing' || !room.match || room.match.status !== 'playing') return; room.countdownUntil = null; emitRoom(room, 'gomoku:game:ready'); scheduleClock(room); startBotReply(room); }, 3000);
+  startTimer.unref?.();
 }
 async function finishMatch(room) {
   if (!room.match || room.match.status !== 'completed') return;
@@ -186,6 +187,7 @@ export function attachGomokuSockets(io) {
     socket.on('gomoku:move', safe(async (payload = {}, callback) => {
       const code = roomByUser.get(userId), room = rooms.get(code);
       if (!room?.match) return emitError(socket, 'There is no active Gomoku match.', callback);
+      if (room.countdownUntil && Date.now() < room.countdownUntil) return emitError(socket, 'The match starts in a moment.', callback);
       if (!Number.isInteger(payload.moveNumber) || payload.moveNumber !== room.match.moveHistory.length + 1) return emitError(socket, 'The board changed. Sync it before moving again.', callback);
       const result = applyMove(room.match, { playerId: userId, row: payload.row, col: payload.col, visibleColor: payload.visibleColor });
       if (!result.ok) { if (result.ended) await finishMatch(room); return emitError(socket, result.error, callback); }

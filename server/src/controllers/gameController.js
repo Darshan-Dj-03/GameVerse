@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { Game } from '../models/Game.js';
+import { GameRoom } from '../models/GameRoom.js';
 import { User } from '../models/User.js';
 import { Achievement } from '../models/Achievement.js';
 import { BOT_DIFFICULTIES } from '../games/chess/chessBot.js';
@@ -100,6 +101,22 @@ export async function gameHistory(req, res, next) {
   } catch (error) { return next(error); }
 }
 
+export async function multiplayerRoomState(req, res, next) {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const savedRoom = await GameRoom.findOne({ roomCode: code, 'players.user': req.userId }).lean();
+    if (!savedRoom) return res.status(404).json({ success: false, message: 'That multiplayer room is unavailable.' });
+    if (savedRoom.gameType === 'chess-queue' && savedRoom.status === 'waiting') return res.json({ success: true, data: { status: 'searching', queueCode: code } });
+    const matchCode = savedRoom.gameType === 'chess-queue' ? savedRoom.settings?.matchRoomCode : code;
+    if (!matchCode || !savedRoom.gameId) return res.json({ success: true, data: { status: savedRoom.gameType === 'chess-queue' ? 'matching' : savedRoom.status, code, players: savedRoom.players.map(player => ({ id: String(player.user), username: player.username })) } });
+    const game = await Game.findOne({ _id: savedRoom.gameId, roomCode: matchCode, 'players.user': req.userId }).lean();
+    if (!game) return res.status(404).json({ success: false, message: 'The multiplayer match is not available.' });
+    const chess = new Chess(game.currentFen);
+    const room = { code: matchCode, mode: game.gameMode, status: game.status === 'active' ? 'playing' : game.status, fen: game.currentFen, pgn: game.pgn, turn: game.currentTurn, moves: game.moveHistory.map((move, index) => ({ ...move, color: index % 2 === 0 ? 'w' : 'b' })), players: game.players.map(player => ({ id: String(player.user), username: player.username, color: player.color, connected: true })), check: chess.isCheck(), gameOver: game.status !== 'active', result: game.result === '*' ? null : game.result, countdownUntil: game.gameData?.countdownUntil ? new Date(game.gameData.countdownUntil).getTime() : null };
+    return res.json({ success: true, data: { status: game.status, room } });
+  } catch (error) { return next(error); }
+}
+
 export async function saveKnightTourResult(req, res, next) {
   try {
     const { difficulty, boardSize, completionTime, totalMoves, hintsUsed, score, path, targetSquares, completed } = req.body || {};
@@ -151,6 +168,28 @@ export async function leaderboard(req, res, next) {
       const rows = results[0]?.players || [];
       const total = results[0]?.metadata?.[0]?.total || 0;
       return res.json({ success: true, data: { players: rows.map((player, index) => ({ id: String(player._id), username: player.username || 'Player', avatar: player.avatar || null, wins: player.wins, rank: (page - 1) * limit + index + 1 })), difficulty, page, pages: Math.ceil(total / limit), total } });
+    }
+    if (req.params.gameType === 'montage') {
+      const difficulty = req.query.difficulty || 'beginner';
+      if (!['beginner', 'intermediate', 'advanced'].includes(difficulty)) return res.status(400).json({ success: false, message: 'Choose a valid Montage difficulty.' });
+      const results = await Game.aggregate([
+        { $match: { gameType: 'montage', status: 'completed', 'gameData.difficulty': difficulty } },
+        { $unwind: '$players' },
+        { $match: { 'players.user': { $ne: null } } },
+        { $group: { _id: '$players.user', username: { $first: '$players.username' }, matches: { $sum: 1 }, wins: { $sum: { $cond: [{ $eq: ['$players.user', '$winner'] }, 1, 0] } } } },
+        { $sort: { wins: -1, matches: -1, username: 1, _id: 1 } },
+        { $facet: {
+          players: [
+            { $skip: (page - 1) * limit }, { $limit: limit },
+            { $lookup: { from: User.collection.name, localField: '_id', foreignField: '_id', as: 'profile' } },
+            { $set: { avatar: { $arrayElemAt: ['$profile.avatar', 0] } } },
+            { $project: { username: 1, matches: 1, wins: 1, avatar: 1 } },
+          ],
+          metadata: [{ $count: 'total' }],
+        } },
+      ]);
+      const rows = results[0]?.players || [], total = results[0]?.metadata?.[0]?.total || 0;
+      return res.json({ success: true, data: { players: rows.map((player, index) => ({ id: String(player._id), username: player.username || 'Player', avatar: player.avatar || null, wins: player.wins, matches: player.matches, winRate: player.matches ? Math.round(player.wins / player.matches * 100) : 0, rank: (page - 1) * limit + index + 1 })), difficulty, page, pages: Math.ceil(total / limit), total } });
     }
     if (req.params.gameType === 'blind-gomoku') {
       const boardSize = Number.parseInt(req.query.boardSize, 10) || 13;
