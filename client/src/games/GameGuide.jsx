@@ -56,27 +56,6 @@ const guides = {
     tips: ['Focus on distinguishing details such as hair, clothing, and face shape.', 'Say the portrait’s identity to yourself as it flashes to help anchor it in memory.', 'Your completed match and per-difficulty win are saved to your GameVerse record.'],
     action: { label: 'Play Montage Memory', to: '/games/montage' },
   },
-  ludo: {
-    number: '05', name: 'Ludo', category: 'SOCIAL STRATEGY', status: 'IN DEVELOPMENT',
-    intro: 'A little luck. A lot of rivalry. Race your crew to the finish.',
-    goal: 'The GameVerse Ludo rules and controls are still being developed, so this guide does not present unimplemented rules as playable.',
-    steps: [['What to expect', 'Ludo is planned as a social race game. The exact turn flow, player count, dice rules, and win conditions will be published when the GameVerse version is ready.']],
-    tips: ['Check back when Ludo is marked Live for the complete, game-specific rules.'],
-  },
-  mindgrid: {
-    number: '06', name: 'Mindgrid', category: 'LOGIC & MEMORY', status: 'IN DEVELOPMENT',
-    intro: 'Spot the pattern before the clock spots you.',
-    goal: 'The puzzle rules, scoring, and controls for Mindgrid have not been implemented yet.',
-    steps: [['What to expect', 'Mindgrid is planned as a timed pattern-recognition challenge. GameVerse will publish its exact objective and controls before launch.']],
-    tips: ['This world is still in development; its guide will grow with the game.'],
-  },
-  'shadow-table': {
-    number: '07', name: 'Shadow Table', category: 'SOCIAL DEDUCTION', status: 'IN DEVELOPMENT',
-    intro: 'Trust is a move. Deception is a strategy.',
-    goal: 'Shadow Table’s roles, round structure, and win conditions are still being designed.',
-    steps: [['What to expect', 'This is planned as a social deduction game. The exact rules will be documented here once the playable version is defined.']],
-    tips: ['The current description is a theme preview, not a complete ruleset.'],
-  },
 };
 
 export function GameGuideLink({ gameId, className = '' }) {
