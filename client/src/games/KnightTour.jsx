@@ -117,7 +117,7 @@ export default function KnightTour() {
   function backToIntro() { setScreen('intro'); setPuzzle(null); setPath([]); }
 
   return <main className="kt-page">
-    <header className="kt-nav"><Link className="kt-brand" to="/games">GAME<span>VERSE</span></Link><Link className="kt-ranking-link" to="/games/knights-tour/rankings">Knight’s Tour rankings ↗</Link><div><span className="kt-player">{user?.username}</span><button className="kt-quiet" onClick={() => screen === 'challenge' ? exit() : navigate('/games')}>← {screen === 'challenge' ? 'Exit tour' : 'All games'}</button></div></header>
+    <header className="kt-nav"><Link className="kt-brand" to="/games">GAME<span>VERSE</span></Link><Link className="kt-ranking-link" to="/games/knights-tour/rankings">Knight’s Tour rankings ↗</Link><Link className="kt-ranking-link" to="/games/knights-tour/guide">How to play ↗</Link><div><span className="kt-player">{user?.username}</span><button className="kt-quiet" onClick={() => screen === 'challenge' ? exit() : navigate('/games')}>← {screen === 'challenge' ? 'Exit tour' : 'All games'}</button></div></header>
     <AnimatePresence mode="wait">
       {screen === 'intro' && <motion.section key="intro" className="kt-intro" initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}}>
         <div className="kt-eyebrow"><i/> SOLO STRATEGY · WORLD 02</div><h1>Knight’s <em>Tour</em></h1><p className="kt-lead">Master the knight. Explore every square. Complete the tour.</p>

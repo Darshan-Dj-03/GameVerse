@@ -56,7 +56,12 @@ export function applyMove(match, { playerId, row, col, visibleColor, now = Date.
   if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || col < 0 || row >= match.boardSize || col >= match.boardSize) return { ok: false, error: 'Choose an intersection on the board.' };
   if (match.board[row][col]) return { ok: false, error: 'That intersection is already occupied.' };
   if (playerId === match.colorChooserId) {
-    if (!STONE_COLORS.includes(visibleColor)) return { ok: false, error: 'Choose a visible stone colour.' };
+    if (!match.moveHistory.length) {
+      if (!STONE_COLORS.includes(visibleColor)) return { ok: false, error: 'Choose a visible stone colour.' };
+      match.chosenVisibleColor = visibleColor;
+    } else if (visibleColor !== match.chosenVisibleColor) {
+      return { ok: false, error: 'Your chosen colour is locked for this match.' };
+    }
   } else if (visibleColor !== match.previousVisibleColor) {
     return { ok: false, error: 'Copy the visible colour from the previous move.' };
   }

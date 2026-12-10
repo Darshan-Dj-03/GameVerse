@@ -18,14 +18,14 @@ test('supports the three board sizes and validates moves and turn order', () => 
   assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 0, visibleColor: 'red' }).ok, false);
 });
 
-test('lets the opener choose each of their colours while the opponent copies the previous one', () => {
+test('locks the opener-selected colour for the whole match', () => {
   const match = createMatch({ players, boardSize: 9 });
   assert.equal(applyMove(match, { playerId: 'p1', row: 0, col: 0, visibleColor: 'blue' }).ok, true);
   assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 1, visibleColor: 'red' }).ok, false);
   assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 1, visibleColor: 'blue' }).ok, true);
-  assert.equal(applyMove(match, { playerId: 'p1', row: 0, col: 2, visibleColor: 'gold' }).ok, true);
-  assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 3, visibleColor: 'blue' }).ok, false);
-  assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 3, visibleColor: 'gold' }).ok, true);
+  assert.equal(applyMove(match, { playerId: 'p1', row: 0, col: 2, visibleColor: 'gold' }).ok, false);
+  assert.equal(applyMove(match, { playerId: 'p1', row: 0, col: 2, visibleColor: 'blue' }).ok, true);
+  assert.equal(applyMove(match, { playerId: 'p2', row: 0, col: 3, visibleColor: 'blue' }).ok, true);
 });
 
 test('does not expose ownership during a game and reveals it after completion', () => {
@@ -73,7 +73,7 @@ test('finishes a full board as a draw when there is no ownership line', () => {
     match.board[row][col] = { row, col, ownerId, visibleColor: 'red', moveNumber: match.moveHistory.length + 1 };
     match.moveHistory.push({ row, col, ownerId, visibleColor: 'red', moveNumber: match.moveHistory.length + 1 });
   }
-  match.currentPlayerId = 'p1'; match.previousVisibleColor = 'red'; match.turnStartedAt = Date.now();
+  match.currentPlayerId = 'p1'; match.previousVisibleColor = 'red'; match.chosenVisibleColor = 'red'; match.turnStartedAt = Date.now();
   assert.equal(findWinningLine(match.board, 8, 8, 'p1'), null);
   const result = applyMove(match, { playerId: 'p1', row: 8, col: 8, visibleColor: 'red' });
   assert.equal(result.ok, true);
@@ -90,7 +90,7 @@ test('uses player-specific clocks and ends on timeout or resignation', () => {
   assert.equal(second.winnerId, 'p2');
 });
 
-test('all bot levels return a valid move and obey the copied-colour rule', () => {
+test('all bot levels return a valid move and use the match colour', () => {
   for (const difficulty of ['beginner', 'intermediate', 'expert']) {
     const match = createMatch({ players: [players[0], { id: 'bot:test', username: 'Engine' }], boardSize: 9, mode: 'bot' });
     applyMove(match, { playerId: 'p1', row: 4, col: 4, visibleColor: 'violet' });
