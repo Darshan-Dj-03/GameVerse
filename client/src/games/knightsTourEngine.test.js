@@ -42,3 +42,9 @@ test('completion, no-move failure, timer expiry, and undo state are tracked corr
   assert.deepEqual(undoTourPath(path), [0, 7]);
   assert.deepEqual(undoTourPath([0]), [0]);
 });
+
+test('the reported beginner path keeps both remaining legal moves available', () => {
+  const path = [11, 2, 4, 10, 1]; // D2 → C4 → A3 → C2 → B4
+  assert.ok(validateTourPath(4, path));
+  assert.deepEqual(getAvailableTourMoves(4, path.at(-1), path), [7, 8]); // D3 and A2
+});

@@ -65,7 +65,7 @@ export default function KnightTour() {
     if (screen !== 'challenge' || completed || !path.length) return;
     const targetsDone = isTourComplete(puzzle.size, path, targetSet);
     if (targetsDone) setScreen('result');
-    else if (!getKnightMoves(puzzle.size, path.at(-1)).some(square => !path.includes(square))) setScreen('failed');
+    else if (getAvailableTourMoves(puzzle.size, path.at(-1), path).length === 0) setScreen('failed');
   }, [path, puzzle, targetSet, completed, screen]);
   useEffect(() => {
     if (!['result', 'failed'].includes(screen) || saved || !token || !puzzle || !validateTourPath(puzzle.size, path)) return;
