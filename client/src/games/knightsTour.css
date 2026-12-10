@@ -18,3 +18,4 @@
 .kt-inline-result .kt-final-path>div{max-height:110px}
 .kt-inline-result .kt-result-actions{flex-direction:column;gap:8px;margin-top:14px}
 .kt-inline-result .kt-result-actions button{width:100%}
+.kt-inline-result{position:sticky;top:14px;z-index:4}
